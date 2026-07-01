@@ -1,6 +1,6 @@
-# authserver
+# Backend Authserver - Avatares Avançados
 
-Servidor backend desenvolvido em Kotlin com Spring Boot. O projeto original da aula foi estendido com dois novos serviços: projetos e tarefas.
+Servidor backend desenvolvido em Kotlin com Spring Boot para o projeto final da disciplina. O tema escolhido foi **Avatares avancados**.
 
 ## Membro do trabalho
 
@@ -8,7 +8,22 @@ Servidor backend desenvolvido em Kotlin com Spring Boot. O projeto original da a
 
 ## Video de apresentacao
 
-- Link do video: https://www.youtube.com/watch?v=ITPc-DO7yY0
+- Link do video:
+
+## Objetivo do projeto
+
+O objetivo da implementação atual é garantir que nenhum usuário fique sem avatar.
+
+Ao cadastrar um usuario, o servidor executa automaticamente o seguinte fluxo:
+
+1. Procura um avatar global no Gravatar usando o e-mail do usuario.
+2. Se nao encontrar avatar no Gravatar, usa o UI Avatars para gerar uma imagem PNG com as iniciais do nome.
+3. Baixa a imagem encontrada ou gerada.
+4. Envia a imagem para um bucket S3.
+5. Salva no usuario apenas o caminho do arquivo armazenado no S3.
+6. Retorna na API a URL publica do avatar.
+
+O projeto não grava diretamente links do Gravatar ou do UI Avatars no usuário. A imagem final sempre é armazenada no S3.
 
 ## Tecnologias utilizadas
 
@@ -20,121 +35,112 @@ Servidor backend desenvolvido em Kotlin com Spring Boot. O projeto original da a
 - Spring Security
 - JWT
 - H2 Database
-- Bean Validation
+- AWS S3
+- AWS SDK for Java
+- Gravatar
+- UI Avatars
 - Springdoc OpenAPI / Swagger
 - Gradle
 
-## Funcionalidades originais
+## Configuracao AWS
 
-- Cadastro de usuarios
-- Login com JWT
-- Listagem e busca de usuarios
-- Atualizacao e exclusao de usuarios
-- Cadastro e listagem de roles
-- Associacao de roles aos usuarios
-- Autorizacao por role `ADMIN`
+Foi utilizado um bucket S3 publico para armazenar os avatares:
 
-## Extensao implementada
+```text
+juliano-authserver-avatars
+```
 
-Foram adicionadas duas novas classes:
+Os arquivos sao salvos no seguinte padrao:
 
-- `Project`: representa um projeto.
-- `Task`: representa uma tarefa.
+```text
+avatars/{id}/avatar.png
+```
 
-A relacao entre elas e `one-to-many`: um projeto pode ter varias tarefas, e uma tarefa pode estar associada a um projeto.
+Exemplo de URL publica:
 
-## Endpoints de projetos
+```text
+https://juliano-authserver-avatars.s3.us-east-1.amazonaws.com/avatars/1/avatar.png
+```
 
-### Criar projeto
+Para executar o projeto com envio real para S3, configure as seguintes variaveis de ambiente:
 
-`POST /api/projects`
+```text
+AWS_ACCESS_KEY_ID=...
+AWS_SECRET_ACCESS_KEY=...
+AWS_REGION=us-east-1
+AWS_S3_BUCKET=juliano-authserver-avatars
+AWS_S3_PUBLIC_PREFIX=https://juliano-authserver-avatars.s3.us-east-1.amazonaws.com
+```
 
-Requer autenticacao.
+## Implementacao dos avatares
+
+A implementacao foi separada em camadas:
+
+- `FileStorage`: interface que define como salvar arquivos e gerar URLs.
+- `S3Storage`: implementacao que envia os bytes da imagem para o bucket S3.
+- `AvatarService`: regra principal dos avatares avancados.
+- `UserService`: integra a criacao e regeneracao de avatar ao fluxo de usuarios.
+- `UserResponse`: retorna a URL publica do avatar na resposta da API.
+
+## Endpoint opcional implementado
+
+Tambem foi implementado o endpoint opcional do enunciado:
+
+```http
+DELETE /api/users/{id}/avatar
+```
+
+Esse endpoint refaz o processo de avatar para um usuário existente:
+
+1. Tenta buscar novamente no Gravatar.
+2. Se nao encontrar, gera novamente pelo UI Avatars.
+3. Salva a nova imagem no mesmo caminho do S3.
+4. Atualiza o usuario.
+
+Como o caminho do arquivo é o mesmo, o upload substitui o avatar anterior:
+
+```text
+avatars/{id}/avatar.png
+```
+
+O endpoint exige autenticacao. Apenas o proprio usuario ou um administrador pode resetar o avatar.
+
+## Endpoints principais
+
+### Criar usuario
+
+```http
+POST /api/users
+```
+
+Exemplo de corpo:
 
 ```json
 {
-  "name": "Projeto Final",
-  "description": "Projeto da disciplina de backend",
-  "status": "ACTIVE"
+  "name": "Juliano Sgarbossa",
+  "email": "juliano@email.com",
+  "password": "teste123"
 }
 ```
 
-### Listar projetos
+Exemplo de resposta:
 
-`GET /api/projects`
+```json
+{
+  "id": 1,
+  "name": "Juliano Sgarbossa",
+  "email": "juliano@email.com",
+  "avatar": "https://juliano-authserver-avatars.s3.us-east-1.amazonaws.com/avatars/1/avatar.png"
+}
+```
 
-Permite filtragem e ordenacao por query params:
+### Login
 
-- `status`: filtra por `ACTIVE`, `PAUSED` ou `FINISHED`.
-- `sortDir`: ordena pelo nome do projeto com `ASC` ou `DESC`.
+```http
+POST /api/users/login
+```
 
 Exemplo:
-
-`GET /api/projects?status=ACTIVE&sortDir=ASC`
-
-### Buscar projeto por ID
-
-`GET /api/projects/{id}`
-
-### Atualizar projeto
-
-`PUT /api/projects/{id}`
-
-Requer autenticacao.
-
-```json
-{
-  "name": "Projeto Final Atualizado",
-  "description": "Nova descricao",
-  "status": "PAUSED"
-}
-```
-
-### Excluir projeto
-
-`DELETE /api/projects/{id}`
-
-Requer autenticacao e role `ADMIN`.
-
-## Endpoints de tarefas
-
-### Criar tarefa
-
-`POST /api/tasks`
-
-Requer autenticacao.
-
-```json
-{
-  "title": "Gravar video",
-  "description": "Explicar a implementacao do backend",
-  "status": "TODO"
-}
-```
-
-### Listar tarefas
-
-`GET /api/tasks`
-
-## Endpoints de associacao
-
-### Associar tarefa a um projeto
-
-`PUT /api/projects/{projectId}/tasks/{taskId}`
-
-Requer autenticacao.
-
-### Remover tarefa de um projeto
-
-`DELETE /api/projects/{projectId}/tasks/{taskId}`
-
-Requer autenticacao e role `ADMIN`.
-
-## Autenticacao
-
-Para realizar login:
-
-`POST /api/users/login`
 
 ```json
 {
@@ -149,7 +155,45 @@ O token retornado deve ser enviado nas rotas protegidas:
 Authorization: Bearer seu-token-aqui
 ```
 
+### Listar usuarios
+
+```http
+GET /api/users
+```
+
+### Buscar usuario por ID
+
+```http
+GET /api/users/{id}
+```
+
+### Atualizar usuario
+
+```http
+PATCH /api/users/{id}
+```
+
+### Resetar avatar
+
+```http
+DELETE /api/users/{id}/avatar
+```
+
+## Outras funcionalidades existentes
+
+O projeto tambem possui funcionalidades de:
+
+- cadastro e login de usuarios;
+- autenticacao com JWT;
+- controle de acesso por role `ADMIN`;
+- cadastro e listagem de roles;
+- cadastro e gerenciamento de projetos;
+- cadastro e gerenciamento de tarefas;
+- associacao entre projetos e tarefas.
+
 ## Como executar
+
+Execute o projeto com:
 
 ```bash
 ./gradlew bootRun
@@ -161,7 +205,7 @@ A API fica disponivel em:
 http://localhost:8080/api
 ```
 
-O Swagger fica disponivel na raiz configurada pelo Springdoc:
+O Swagger fica disponivel em:
 
 ```text
 http://localhost:8080/api/swagger-ui.html
@@ -169,7 +213,11 @@ http://localhost:8080/api/swagger-ui.html
 
 ## Banco de dados
 
-O projeto usa H2 em memoria.
+O projeto usa H2 em memoria:
+
+```text
+jdbc:h2:mem:db
+```
 
 Console H2:
 
@@ -179,6 +227,7 @@ http://localhost:8080/api/h2-console
 
 Credenciais:
 
-- JDBC URL: `jdbc:h2:mem:db`
 - Usuario: `sa`
 - Senha: `sa`
+
+Como o banco e em memoria, os usuários são apagados ao reiniciar a aplicação. Mas os arquivos enviados ao S3 permanecem no bucket.

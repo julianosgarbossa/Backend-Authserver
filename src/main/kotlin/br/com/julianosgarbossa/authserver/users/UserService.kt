@@ -62,6 +62,14 @@ class UserService(
         return user
     }
 
+    @Transactional
+    fun resetAvatar(id: Long): User {
+        val user = findById(id)
+        user.avatar = avatarService.createAvatarFor(user)
+        return repository.save(user)
+            .also { log.info("Avatar for user {} regenerated.", it.id) }
+    }
+
     fun addRole(id: Long, roleName: String): Boolean {
         val upperRole = roleName.uppercase()
         val user = findById(id)
@@ -84,7 +92,13 @@ class UserService(
         return LoginResponse(token = jwt.createToken(user), toResponse(user))
     }
 
-    fun toResponse(user: User) = UserResponse(user, avatarService.urlFor(user.avatar))
+    fun toResponse(user: User) = UserResponse(
+        user,
+        user.avatar
+            .takeIf { it.isNotBlank() }
+            ?.let { avatarService.urlFor(it) }
+            ?: ""
+    )
 
     companion object {
         val log = LoggerFactory.getLogger(UserService::class.java)

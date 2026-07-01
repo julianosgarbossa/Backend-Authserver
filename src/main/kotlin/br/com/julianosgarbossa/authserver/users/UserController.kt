@@ -72,6 +72,17 @@ class UserController(val userService: UserService) {
     }
 
     @SecurityRequirement(name = "jwt-auth")
+    @DeleteMapping("/{id}/avatar")
+    fun resetAvatar(@PathVariable id: Long, auth: Authentication): ResponseEntity<UserResponse> {
+        val token = auth.principal as? UserToken ?: throw ForbiddenException()
+        if (token.id != id && !token.isAdmin) throw ForbiddenException("Avatar reset is not allowed")
+
+        return userService.resetAvatar(id)
+            .let { userService.toResponse(it) }
+            .let { ResponseEntity.ok(it) }
+    }
+
+    @SecurityRequirement(name = "jwt-auth")
     @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}/roles/{roleName}")
     fun grant(@PathVariable id: Long, @PathVariable roleName: String): ResponseEntity<Void> =
