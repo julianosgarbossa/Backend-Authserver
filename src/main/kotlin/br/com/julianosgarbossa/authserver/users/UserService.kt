@@ -11,15 +11,24 @@ import org.slf4j.LoggerFactory
 import org.springframework.data.domain.Sort
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 
 @Service
-class UserService(val repository: UserRepository, val roleRepository: RoleRepository, val jwt: Jwt) {
+class UserService(
+    val repository: UserRepository,
+    val roleRepository: RoleRepository,
+    val jwt: Jwt,
+    val avatarService: AvatarService,
+) {
+    @Transactional
     fun inset(user: User): User {
         if (repository.findByEmail(user.email) != null) {
             throw BadRequestException("User already exists")
         }
-        return repository.save(user)
-            .also { log.info("User {} added.", it.id) }
+        val saved = repository.save(user)
+        saved.avatar = avatarService.createAvatarFor(saved)
+        return repository.save(saved)
+            .also { log.info("User {} added with avatar.", it.id) }
     }
 
     fun findAll(sortDir: SortDir) = when (sortDir) {
@@ -72,8 +81,10 @@ class UserService(val repository: UserRepository, val roleRepository: RoleReposi
             throw UnauthorizedException("Wrong password")
         }
         log.info("User {} logged in.", user.id)
-        return LoginResponse(token = jwt.createToken(user), UserResponse(user))
+        return LoginResponse(token = jwt.createToken(user), toResponse(user))
     }
+
+    fun toResponse(user: User) = UserResponse(user, avatarService.urlFor(user.avatar))
 
     companion object {
         val log = LoggerFactory.getLogger(UserService::class.java)

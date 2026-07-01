@@ -39,6 +39,11 @@ dependencies {
 	implementation("io.jsonwebtoken:jjwt-jackson:${jjwt}")
 	runtimeOnly("io.jsonwebtoken:jjwt-impl:${jjwt}")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+
+	val aws = "1.12.797"
+	implementation("com.amazonaws:aws-java-sdk-bom:$aws")
+	implementation("com.amazonaws:aws-java-sdk-s3:$aws")
+	implementation("javax.xml.bind:jaxb-api:2.4.0-b180830.0359")
 }
 
 kotlin {

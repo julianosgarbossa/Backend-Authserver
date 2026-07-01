@@ -31,7 +31,7 @@ class UserController(val userService: UserService) {
     @ApiResponse(responseCode = "201")
     fun insert(@RequestBody @Valid user: CreateUserRequest) =
         userService.inset(user.toUser())
-            .let { UserResponse(it) }
+            .let { userService.toResponse(it) }
             .let { ResponseEntity.status(HttpStatus.CREATED).body(it) }
 
     @GetMapping
@@ -40,7 +40,7 @@ class UserController(val userService: UserService) {
             if (role != null) userService.findByRole(role)
             else userService.findAll(SortDir.find(sortDir ?: "ASC"))
         return users
-            .map { UserResponse(it) }
+            .map { userService.toResponse(it) }
             .let { ResponseEntity.ok(it) }
     }
 
@@ -50,7 +50,7 @@ class UserController(val userService: UserService) {
     @GetMapping("/{id}")
     fun getById(@PathVariable id: Long) =
         userService.findById(id)
-            .let { UserResponse(it) }
+            .let { userService.toResponse(it) }
             .let { ResponseEntity.ok(it) }
 
     @SecurityRequirement(name = "jwt-auth")
@@ -66,7 +66,7 @@ class UserController(val userService: UserService) {
         if (token.id != id && !token.isAdmin) throw ForbiddenException("Update is not allowed")
 
         return userService.update(id, user.name!!)
-            ?.let { UserResponse(it) }
+            ?.let { userService.toResponse(it) }
             ?.let { ResponseEntity.ok(it) }
             ?: ResponseEntity.noContent().build()
     }

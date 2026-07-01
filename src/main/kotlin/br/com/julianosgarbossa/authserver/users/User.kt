@@ -29,6 +29,9 @@ class User (
     @ManyToMany
     @JoinTable(name = "UserRole", joinColumns = [JoinColumn(name = "idUser")], inverseJoinColumns = [JoinColumn(name = "idRole")])
     var roles: MutableSet<Role> = mutableSetOf(),
+
+    @Column(nullable = false)
+    var avatar: String = "",
 )
 {
     @Transient
