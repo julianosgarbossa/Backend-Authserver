@@ -8,7 +8,7 @@ Servidor backend desenvolvido em Kotlin com Spring Boot para o projeto final da 
 
 ## Video de apresentacao
 
-- Link do video:
+- Link do video: https://www.youtube.com/watch?v=QzHWJxkh8C8
 
 ## Objetivo do projeto
 
